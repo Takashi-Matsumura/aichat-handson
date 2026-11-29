@@ -1,7 +1,8 @@
 'use client'
 
 import { useSyncExternalStore } from 'react'
-import type { FormEvent, Ref } from 'react'
+import type { FormEvent, ReactNode, Ref } from 'react'
+import { ActiveModes, ModeMenu, type ChatMode } from './ModeMenu'
 
 // スマホ幅（Tailwind の sm 未満）かどうか。入力欄の案内文を切り替えるのに使う。
 // サーバー描画時は判定できないため広い画面扱い（長い案内文）にし、表示後に実際の幅で切り替える。
@@ -43,7 +44,7 @@ type Props = {
   onToggleThinking: () => void
 }
 
-// チャットの入力フォーム。コンテキスト使用量・新規チャット・RAG/Web検索/ラリー/推論モードのトグル・入力欄・送信/停止ボタン。
+// チャットの入力フォーム。コンテキスト使用量・新規チャット・機能メニュー(RAG/Web検索/ラリー/推論モード)・入力欄・送信/停止ボタン。
 export function ChatComposer({
   isEmpty,
   input,
@@ -68,6 +69,77 @@ export function ChatComposer({
   onToggleThinking,
 }: Props) {
   const isNarrow = useIsNarrow()
+
+  const modes: ChatMode[] = [
+    {
+      id: 'rag',
+      name: 'RAG（社内資料）',
+      description: '登録された社内資料を調べて答える',
+      unavailableReason: ragAvailable ? undefined : '資料が未登録か、準備中です',
+      on: ragAvailable && ragMode,
+      onToggle: onToggleRag,
+      icon: (
+        <ModeIcon>
+          <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" />
+          <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z" />
+          <line x1="9" y1="7" x2="15" y2="7" />
+          <line x1="9" y1="11" x2="14" y2="11" />
+        </ModeIcon>
+      ),
+      switchClass: 'bg-emerald-600',
+      chipClass: 'border-emerald-300 bg-emerald-50 text-emerald-800 dark:border-emerald-700 dark:bg-emerald-950 dark:text-emerald-200',
+    },
+    {
+      id: 'web',
+      name: 'Web検索',
+      description: 'インターネットを調べて答える',
+      unavailableReason: webAvailable ? undefined : '検索サーバーが停止中です',
+      // 入力内容をもとにした検索キーワードが外部へ送られることを明示する
+      note: '検索キーワードが外部に送られます。個人情報・社外秘は入力しないでください。',
+      on: webAvailable && webMode,
+      onToggle: onToggleWeb,
+      icon: (
+        <ModeIcon>
+          <circle cx="12" cy="12" r="10" />
+          <line x1="2" y1="12" x2="22" y2="12" />
+          <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z" />
+        </ModeIcon>
+      ),
+      switchClass: 'bg-sky-600',
+      chipClass: 'border-sky-300 bg-sky-50 text-sky-800 dark:border-sky-700 dark:bg-sky-950 dark:text-sky-200',
+    },
+    {
+      id: 'rally',
+      name: 'ラリーモード',
+      description: '問いを返しながら、一緒に考える',
+      // すぐに答えを出さない理由を明示する(故障と思われないように)
+      note: 'AIは短く答えて問いを返します。自分の考えを返してみましょう。',
+      on: rallyMode,
+      onToggle: onToggleRally,
+      icon: <RallyIcon size={18} />,
+      switchClass: 'bg-violet-600',
+      chipClass: 'border-violet-300 bg-violet-50 text-violet-800 dark:border-violet-700 dark:bg-violet-950 dark:text-violet-200',
+    },
+  ]
+  // 推論に対応するモデルを選んでいるときだけ出す
+  if (showThinkingToggle) {
+    modes.push({
+      id: 'thinking',
+      name: '推論モード',
+      description: 'じっくり考えてから答える',
+      on: thinking,
+      onToggle: onToggleThinking,
+      icon: (
+        <ModeIcon>
+          <path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"/>
+          <path d="M9 18h6"/>
+          <path d="M10 22h4"/>
+        </ModeIcon>
+      ),
+      switchClass: 'bg-amber-600',
+      chipClass: 'border-amber-300 bg-amber-50 text-amber-800 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-200',
+    })
+  }
 
   function handleKeyDown(e: React.KeyboardEvent<HTMLTextAreaElement>) {
     if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
@@ -105,24 +177,7 @@ export function ChatComposer({
           </div>
         )
       })() : null}
-      {/* Web検索ONの間は、入力内容をもとにした検索キーワードが外部へ送られることを明示する */}
-      {webAvailable && webMode && (
-        <p className="mb-2 flex items-center gap-1.5 text-xs text-sky-700 dark:text-sky-400">
-          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="flex-none">
-            <circle cx="12" cy="12" r="10" />
-            <line x1="12" y1="8" x2="12" y2="12" />
-            <line x1="12" y1="16" x2="12.01" y2="16" />
-          </svg>
-          Web検索ON：検索キーワードが外部に送られます。個人情報・社外秘は入力しないでください。
-        </p>
-      )}
-      {/* ラリーモードONの間は、AIがすぐに答えを出さない理由を明示する(故障と思われないように) */}
-      {rallyMode && (
-        <p className="mb-2 flex items-center gap-1.5 text-xs text-violet-700 dark:text-violet-400">
-          <RallyIcon size={12} />
-          ラリーモードON：AIは短く答えて問いを返します。自分の考えを返しながら答えにたどり着きましょう。
-        </p>
-      )}
+      <ActiveModes modes={modes} />
       <div className="flex items-end gap-2">
         {!isEmpty && (
           <button
@@ -140,77 +195,7 @@ export function ChatComposer({
             </svg>
           </button>
         )}
-        {/* RAGトグル */}
-        <button
-          type="button"
-          onClick={onToggleRag}
-          disabled={!ragAvailable}
-          title={
-            !ragAvailable
-              ? '知識ソースが登録されていません（knowledgeフォルダに資料を置いてください）'
-              : ragMode
-              ? 'RAG ON（社内資料を検索して回答。クリックでOFF）'
-              : 'RAG OFF（クリックでON）'
-          }
-          aria-pressed={ragMode}
-          className={`aqua flex-none w-9 h-9 flex items-center justify-center rounded-full ${ragAvailable && ragMode ? 'aqua-green' : ''}`}
-        >
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
-            <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" />
-            <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z" />
-            <line x1="9" y1="7" x2="15" y2="7" />
-            <line x1="9" y1="11" x2="14" y2="11" />
-          </svg>
-        </button>
-        {/* Web検索トグル */}
-        <button
-          type="button"
-          onClick={onToggleWeb}
-          disabled={!webAvailable}
-          title={
-            !webAvailable
-              ? 'Web検索は利用できません（検索サーバーが設定されていないか、停止しています）'
-              : webMode
-              ? 'Web検索 ON（インターネットを検索して回答。クリックでOFF）'
-              : 'Web検索 OFF（クリックでON）'
-          }
-          aria-label="Web検索"
-          aria-pressed={webMode}
-          className={`aqua flex-none w-9 h-9 flex items-center justify-center rounded-full ${webAvailable && webMode ? 'aqua-sky' : ''}`}
-        >
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
-            <circle cx="12" cy="12" r="10" />
-            <line x1="2" y1="12" x2="22" y2="12" />
-            <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z" />
-          </svg>
-        </button>
-        {/* ラリーモードトグル */}
-        <button
-          type="button"
-          onClick={onToggleRally}
-          title={rallyMode ? 'ラリーモード ON（AIと問いを往復しながら考える。クリックでOFF）' : 'ラリーモード OFF（クリックでON）'}
-          aria-label="ラリーモード"
-          aria-pressed={rallyMode}
-          className={`aqua flex-none w-9 h-9 flex items-center justify-center rounded-full ${rallyMode ? 'aqua-violet' : ''}`}
-        >
-          <RallyIcon size={16} />
-        </button>
-        {/* 推論モードトグル（推論に対応するgemma-4-12b選択時のみ表示） */}
-        {showThinkingToggle && (
-          <button
-            type="button"
-            onClick={onToggleThinking}
-            title={thinking ? '推論モード ON（クリックでOFF）' : '推論モード OFF（クリックでON）'}
-            aria-pressed={thinking}
-            className={`aqua flex-none w-9 h-9 flex items-center justify-center rounded-full ${thinking ? 'aqua-amber' : ''}`}
-          >
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"/>
-              <path d="M9 18h6"/>
-              <path d="M10 22h4"/>
-            </svg>
-          </button>
-        )}
+        <ModeMenu modes={modes} />
         <textarea
           ref={inputRef}
           value={input}
@@ -255,7 +240,15 @@ export function ChatComposer({
   )
 }
 
-// ラリーモードのアイコン（左右に往復する矢印）。トグルと案内文で共用する。
+function ModeIcon({ children }: { children: ReactNode }) {
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
+      {children}
+    </svg>
+  )
+}
+
+// ラリーモードのアイコン（左右に往復する矢印）。メニューと案内文などで共用する。
 export function RallyIcon({ size }: { size: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" className="flex-none">
