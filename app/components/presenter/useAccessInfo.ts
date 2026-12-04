@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useState, useSyncExternalStore } from 'react'
+import { copyText } from '@/lib/clipboard'
 
 export type PresenterModelInfo = { model: string | null; ctxSize: number | null; parallel: number | null; label: string | null }
 
@@ -40,7 +41,7 @@ export function useAccessInfo() {
 
   async function copyUrl() {
     if (!url) return
-    await navigator.clipboard.writeText(url)
+    if (!(await copyText(url))) return
     setCopied(true)
     setTimeout(() => setCopied(false), 2000)
   }
