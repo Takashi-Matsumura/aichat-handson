@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
+import { copyText } from '@/lib/clipboard'
 
 type Props = {
   isOpen: boolean
@@ -14,7 +15,9 @@ type Props = {
 // このアプリにモーダルの前例が無いため新規実装。コピー成功時の見た目の切り替えは
 // app/presenter/page.tsx の copyUrl と同じ「2秒だけチェックマークに変わる」方式に揃える。
 export default function PromptBroadcastModal({ isOpen, title, body, onClose, onUsePrompt }: Props) {
-  const [copied, setCopied] = useState(false)
+  // コピー結果を2秒だけボタンに出す。http で開いた会場ではコピーできないブラウザもあるため失敗も伝える。
+  const [copyState, setCopyState] = useState<'idle' | 'copied' | 'failed'>('idle')
+  const copied = copyState === 'copied'
 
   useEffect(() => {
     if (!isOpen) return
@@ -28,9 +31,8 @@ export default function PromptBroadcastModal({ isOpen, title, body, onClose, onU
   if (!isOpen) return null
 
   async function copyBody() {
-    await navigator.clipboard.writeText(body)
-    setCopied(true)
-    setTimeout(() => setCopied(false), 2000)
+    setCopyState((await copyText(body)) ? 'copied' : 'failed')
+    setTimeout(() => setCopyState('idle'), 2000)
   }
 
   return (
@@ -100,7 +102,7 @@ export default function PromptBroadcastModal({ isOpen, title, body, onClose, onU
                 <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
               </svg>
             )}
-            {copied ? 'コピーしました' : 'コピー'}
+            {copied ? 'コピーしました' : copyState === 'failed' ? 'コピーできませんでした' : 'コピー'}
           </button>
           <button
             type="button"
