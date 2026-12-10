@@ -37,11 +37,17 @@ export type Message = {
 // 末尾に利用実績(handson_stats)を差し込む。
 export type ChatStreamPayload = {
   choices?: { delta?: { content?: string } }[]
-  error?: string
+  // llama.cpp が生成の途中で失敗したときに流すエラー。中身は { code, message, type } の
+  // オブジェクトで、内部構成を含みうるため画面には出さない(STREAM_ERROR_MESSAGE を表示する)。
+  error?: unknown
   handson_sources?: SourceRef[]
   handson_web?: WebSearchInfo
   handson_stats?: { model: string; inputTokens: number; outputTokens: number; estimatedCost: number; latencyMs: number }
 }
+
+// 生成の途中でAIサーバーがエラーを返したときに表示する案内。サーバーが上流のHTTPエラーで
+// 返す文言(app/api/chat/route.ts)とそろえる。
+export const STREAM_ERROR_MESSAGE = 'AIサーバーでエラーが発生しました。しばらくしてから再度お試しください。'
 
 // SSEの1行("data: {...}")を解析する。data行以外・[DONE]・JSONとして不正な行は null。
 export function parseStreamLine(line: string): ChatStreamPayload | null {
