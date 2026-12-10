@@ -44,16 +44,25 @@ export function replaceUpstreamErrors(
   const replacement = `data: ${JSON.stringify({ error: message })}`
   let pending = ''
 
+  // SSE の仕様に合わせて判定する(field 名の後の空白は省略可)。文字列の部分一致で絞り込むと
+  // "\u0065rror" のようなエスケープを見逃すため、data 行は毎回 JSON として解析する。
+  // llama.cpp の版によってはエラーを `error:` フィールドで送るので、その行も差し替える。
   const rewrite = (line: string): string => {
-    if (!line.startsWith('data: ') || !line.includes('"error"')) return line
+    const field = /^(data|error):/.exec(line)?.[1]
+    if (!field) return line
+    const value = line.slice(field.length + 1).replace(/^ /, '')
+    if (field === 'error') {
+      onError(value)
+      return replacement
+    }
     let event: unknown
     try {
-      event = JSON.parse(line.slice(6))
+      event = JSON.parse(value)
     } catch {
       return line
     }
     if (typeof event !== 'object' || event === null || !('error' in event)) return line
-    onError(line.slice(6))
+    onError(value)
     return replacement
   }
 

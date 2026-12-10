@@ -46,4 +46,15 @@ describe('replaceUpstreamErrors', () => {
     const text = await read(replaceUpstreamErrors(streamOf(['data: {"error":"secret"}']), MESSAGE, () => {}))
     expect(text).toBe(`data: ${JSON.stringify({ error: MESSAGE })}`)
   })
+
+  it.each([
+    ['data: の後に空白が無い', 'data:{"error":{"message":"secret"}}'],
+    ['キー名がエスケープされている', 'data: {"\\u0065rror":{"message":"secret"}}'],
+    ['error フィールドで送られる', 'error: {"message":"secret"}'],
+  ])('%s場合も差し替える', async (_, line) => {
+    const onError = vi.fn()
+    const text = await read(replaceUpstreamErrors(streamOf([`${line}\n\n`]), MESSAGE, onError))
+    expect(text).toBe(`data: ${JSON.stringify({ error: MESSAGE })}\n\n`)
+    expect(onError).toHaveBeenCalledTimes(1)
+  })
 })
