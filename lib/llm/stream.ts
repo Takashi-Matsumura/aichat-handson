@@ -28,3 +28,58 @@ export async function readChatContentStream(res: Response, onContent: (content: 
   }
   return finishReason
 }
+
+// llama.cpp は生成の途中で失敗すると、HTTP 200 のまま SSE に
+// `data: {"error":{"code":500,"message":"Compute error.",...}}` を流す。この本文には内部構成
+// (モデルのパス等)が含まれうるため、クライアントへは固定の案内文に差し替え、元の本文は
+// onError に渡してサーバーログにだけ残す。エラー以外の行はそのまま流す。
+// 行単位で判定するため、改行が届くまで送出を保留する(SSEのイベントは改行で終わるので体感は変わらない)。
+export function replaceUpstreamErrors(
+  stream: ReadableStream<Uint8Array>,
+  message: string,
+  onError: (raw: string) => void,
+): ReadableStream<Uint8Array> {
+  const decoder = new TextDecoder()
+  const encoder = new TextEncoder()
+  const replacement = `data: ${JSON.stringify({ error: message })}`
+  let pending = ''
+
+  // SSE の仕様に合わせて判定する(field 名の後の空白は省略可)。文字列の部分一致で絞り込むと
+  // "\u0065rror" のようなエスケープを見逃すため、data 行は毎回 JSON として解析する。
+  // llama.cpp の版によってはエラーを `error:` フィールドで送るので、その行も差し替える。
+  const rewrite = (line: string): string => {
+    const field = /^(data|error):/.exec(line)?.[1]
+    if (!field) return line
+    const value = line.slice(field.length + 1).replace(/^ /, '')
+    if (field === 'error') {
+      onError(value)
+      return replacement
+    }
+    let event: unknown
+    try {
+      event = JSON.parse(value)
+    } catch {
+      return line
+    }
+    if (typeof event !== 'object' || event === null || !('error' in event)) return line
+    onError(value)
+    return replacement
+  }
+
+  return stream.pipeThrough(
+    new TransformStream<Uint8Array, Uint8Array>({
+      transform(chunk, controller) {
+        pending += decoder.decode(chunk, { stream: true })
+        const lastNewline = pending.lastIndexOf('\n')
+        if (lastNewline === -1) return
+        const complete = pending.slice(0, lastNewline + 1)
+        pending = pending.slice(lastNewline + 1)
+        controller.enqueue(encoder.encode(complete.split('\n').map(rewrite).join('\n')))
+      },
+      flush(controller) {
+        pending += decoder.decode()
+        if (pending) controller.enqueue(encoder.encode(rewrite(pending)))
+      },
+    }),
+  )
+}

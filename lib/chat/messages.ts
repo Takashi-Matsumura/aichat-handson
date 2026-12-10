@@ -37,8 +37,8 @@ export type Message = {
 // 末尾に利用実績(handson_stats)を差し込む。
 export type ChatStreamPayload = {
   choices?: { delta?: { content?: string } }[]
-  // llama.cpp が生成の途中で失敗したときに流すエラー。中身は { code, message, type } の
-  // オブジェクトで、内部構成を含みうるため画面には出さない(STREAM_ERROR_MESSAGE を表示する)。
+  // llama.cpp が生成の途中で失敗したときのエラー。サーバー(app/api/chat/route.ts)が上流の本文を
+  // 案内文に差し替えて送るが、画面側も中身には頼らず STREAM_ERROR_MESSAGE を表示する。
   error?: unknown
   handson_sources?: SourceRef[]
   handson_web?: WebSearchInfo
