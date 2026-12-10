@@ -18,6 +18,7 @@ import {
   navigateVersion,
   parseStreamLine,
   rewindLastUserMessage,
+  STREAM_ERROR_MESSAGE,
   type Message,
 } from '@/lib/chat/messages'
 
@@ -379,7 +380,10 @@ export default function Home() {
         const parsed = parseStreamLine(line)
         if (!parsed) continue
 
-        if (parsed.error) throw new Error(parsed.error)
+        if (parsed.error) {
+          // 上流のエラーはオブジェクトのため、そのまま渡すと「[object Object]」と表示される
+          throw new Error(STREAM_ERROR_MESSAGE)
+        }
 
         if (parsed.handson_sources) {
           update(msg => ({ ...msg, sources: parsed.handson_sources, showSources: false }))
