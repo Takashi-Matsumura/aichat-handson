@@ -15,6 +15,8 @@ import { readJsonObject } from '@/lib/http/json'
 import { ANALYTICS_MODEL_NAMES } from '@/lib/llama/models'
 import { THINKING_SYSTEM_PROMPT, prependThinkPrefill, withThinkPrefill } from '@/lib/llm/think'
 import { RALLY_SYSTEM_PROMPT, resolveMaxTokens } from '@/lib/chat/rally'
+import { STREAM_ERROR_MESSAGE } from '@/lib/chat/messages'
+import { replaceUpstreamErrors } from '@/lib/llm/stream'
 
 // 1リクエストあたりの生成トークン数の上限。モデルが reasoning_content を延々と吐き続けるなど
 // 万一ストップトークンに到達しない場合でも、応答時間を必ず有限にするための安全弁。
@@ -163,7 +165,11 @@ export async function POST(request: NextRequest) {
     'X-Accel-Buffering': 'no',
   }
   if (setCookieHeader) headers['Set-Cookie'] = setCookieHeader
-  let body = rag === true ? prependEvent(toClient, { handson_sources: sources }) : toClient
+  // 生成途中で上流が流すエラーの本文は内部構成を含みうるため、ログにだけ残してクライアントには案内文を送る
+  const sanitized = replaceUpstreamErrors(toClient, STREAM_ERROR_MESSAGE, (raw) => {
+    console.error(`[chat] llama.cpp stream error: ${raw.slice(0, 1000)}`)
+  })
+  let body = rag === true ? prependEvent(sanitized, { handson_sources: sources }) : sanitized
   if (webInfo) body = prependEvent(body, { handson_web: webInfo })
   body = appendStatsEvent(body, { model: analyticsModel, startedAt })
   return new Response(body, { headers })
