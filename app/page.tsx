@@ -14,8 +14,10 @@ import {
   appendStreamChunk,
   deleteDisplayedVersion,
   finalizeStreamedMessage,
+  lastUserIndex,
   navigateVersion,
   parseStreamLine,
+  rewindLastUserMessage,
   type Message,
 } from '@/lib/chat/messages'
 
@@ -525,6 +527,20 @@ export default function Home() {
     }
   }
 
+  // 直近の投稿を取り消して入力欄へ戻す（誤って送信したときの後戻り）。回答の生成中なら止める。
+  // 中断後に handleSubmit / handleRegenerate の catch が走るが、対象の吹き出しは
+  // ここで取り除いているので、そちらは何も変更しない。
+  function handleEditLastUserMessage() {
+    const rewound = rewindLastUserMessage(messages)
+    if (!rewound) return
+    abortControllerRef.current?.abort()
+    setMessages(rewound.messages)
+    setError(null)
+    setLoading(false)
+    setStreamingIndex(null)
+    applyPromptText(rewound.text)
+  }
+
   function handleVersionNav(index: number, delta: number) {
     setMessages(prev => prev.map((m, j) => (j === index ? navigateVersion(m, delta) : m)))
   }
@@ -539,6 +555,7 @@ export default function Home() {
   }
 
   const isEmpty = messages.length === 0
+  const editableIndex = lastUserIndex(messages)
 
   return (
     <div className="flex flex-col h-screen bg-gray-50 dark:bg-zinc-900">
@@ -567,6 +584,7 @@ export default function Home() {
                 elapsedSec={elapsedSec}
                 onToggleThinking={() => toggleMessageFlag(i, 'showThinking')}
                 onStop={handleStop}
+                onEdit={i === editableIndex ? handleEditLastUserMessage : undefined}
                 onRegenerate={() => handleRegenerate(i)}
                 onVersionNav={(delta) => handleVersionNav(i, delta)}
                 onDeleteVersion={() => handleDeleteVersion(i)}

@@ -38,6 +38,8 @@ type Props = {
   elapsedSec: number
   onToggleThinking: () => void
   onStop: () => void
+  // 直近の投稿にだけ渡される。押すと投稿を取り消して入力欄へ戻す。
+  onEdit?: () => void
   onRegenerate: () => void
   onVersionNav: (delta: number) => void
   onDeleteVersion: () => void
@@ -54,6 +56,7 @@ export function ChatMessageItem({
   elapsedSec,
   onToggleThinking,
   onStop,
+  onEdit,
   onRegenerate,
   onVersionNav,
   onDeleteVersion,
@@ -277,6 +280,24 @@ export function ChatMessageItem({
             msg.content
           )}
         </div>
+
+        {/* 直近の投稿の修正。生成中でも押せる(生成を止めて入力欄へ戻す)。
+            キーボードやアプリ操作に慣れていない受講者が誤送信したときの後戻り用なので、
+            アイコンだけにせず文字で示す。 */}
+        {msg.role === 'user' && onEdit && (
+          <button
+            type="button"
+            onClick={onEdit}
+            title="この投稿を取り消して、入力欄に戻します"
+            className="self-end flex items-center gap-1 rounded px-1.5 py-0.5 text-xs text-gray-500 dark:text-zinc-400 hover:text-ocean-700 dark:hover:text-ocean-400 transition-colors"
+          >
+            <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M12 20h9" />
+              <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" />
+            </svg>
+            修正する
+          </button>
+        )}
 
         {/* 参照した資料（RAG）。sourcesが未受信(undefined)のうちは表示しない */}
         {msg.role === 'assistant' && msg.sources !== undefined && (

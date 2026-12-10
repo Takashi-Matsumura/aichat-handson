@@ -128,3 +128,19 @@ export function deleteDisplayedVersion(msg: Message): Message {
     showTokens: false,
   }
 }
+
+// 「修正する」で取り消せる投稿(直近のユーザー発話)の位置。無ければ -1。
+export function lastUserIndex(messages: Message[]): number {
+  for (let i = messages.length - 1; i >= 0; i--) {
+    if (messages[i].role === 'user') return i
+  }
+  return -1
+}
+
+// 直近のユーザー発話とそれ以降(回答・生成中の枠)を取り除き、送信前の状態に戻す。
+// 取り除いた発話の本文は入力欄へ戻して打ち直してもらう。戻せる発話が無ければ null。
+export function rewindLastUserMessage(messages: Message[]): { messages: Message[]; text: string } | null {
+  const idx = lastUserIndex(messages)
+  if (idx === -1) return null
+  return { messages: messages.slice(0, idx), text: messages[idx].content }
+}
