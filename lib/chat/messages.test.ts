@@ -4,8 +4,10 @@ import {
   deleteDisplayedVersion,
   displayedContent,
   finalizeStreamedMessage,
+  lastUserIndex,
   navigateVersion,
   parseStreamLine,
+  rewindLastUserMessage,
   type Message,
 } from './messages'
 
@@ -107,5 +109,24 @@ describe('バージョン操作', () => {
     const msg = assistant({ content: 'only' })
     expect(navigateVersion(msg, -1)).toBe(msg)
     expect(deleteDisplayedVersion(msg)).toBe(msg)
+  })
+})
+
+describe('rewindLastUserMessage', () => {
+  const user = (content: string): Message => ({ role: 'user', content })
+
+  it('直近の発話とその回答を取り除き、発話の本文を返す', () => {
+    const messages = [user('一つ目'), assistant({ content: '回答1' }), user('二つ目'), assistant({ content: '回答2' })]
+    expect(rewindLastUserMessage(messages)).toEqual({ messages: messages.slice(0, 2), text: '二つ目' })
+  })
+
+  it('生成中(空の回答枠)でも発話ごと取り除く', () => {
+    const messages = [user('一つ目'), assistant()]
+    expect(rewindLastUserMessage(messages)).toEqual({ messages: [], text: '一つ目' })
+  })
+
+  it('発話が無ければ null', () => {
+    expect(rewindLastUserMessage([])).toBeNull()
+    expect(lastUserIndex([assistant({ content: 'x' })])).toBe(-1)
   })
 })
