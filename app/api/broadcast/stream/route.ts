@@ -17,6 +17,12 @@ const PING_INTERVAL_MS = 25000
 const NORMAL_RETRY_MS = 3000
 const FULL_RETRY_MS = 30000
 
+const SSE_HEADERS = {
+  'Content-Type': 'text/event-stream',
+  'Cache-Control': 'no-cache',
+  'X-Accel-Buffering': 'no',
+}
+
 function encodeBroadcastEvent(broadcast: Broadcast | null, retryMs?: number): string {
   const retry = retryMs === undefined ? '' : `retry: ${retryMs}\n`
   return `${retry}data: ${JSON.stringify({ broadcast })}\n\n`
@@ -63,10 +69,12 @@ export async function GET() {
   })
 
   return new Response(stream, {
-    headers: {
-      'Content-Type': 'text/event-stream',
-      'Cache-Control': 'no-cache',
-      'X-Accel-Buffering': 'no',
-    },
+    headers: SSE_HEADERS,
   })
+}
+
+// HEAD を定義しないと Next.js が GET を代わりに実行し、誰も読まないストリームが購読枠
+// (MAX_SUBSCRIBERS)を占有しうる(GHSA-88fg-wmqf-r2vf)。購読せずヘッダーだけ返す。
+export function HEAD() {
+  return new Response(null, { headers: SSE_HEADERS })
 }
