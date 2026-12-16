@@ -69,6 +69,9 @@ services:
     environment:
       # 非公開・レート制限なしで使うため影響は小さいが、.env で独自の値にしておくこと
       SEARXNG_SECRET: ${SEARXNG_SECRET:-aichat-handson-change-me}
+      # Wikipedia エンジンは連絡先がないと起動しない(Wikimedia の User-Agent 方針で、
+      # 問い合わせのたびに送られる)。メールアドレスにする場合は mailto: を付ける
+      SEARXNG_CONTACT_URL: ${SEARXNG_CONTACT_URL:-https://github.com/Takashi-Matsumura/aichat-handson}
     volumes:
       - ./deploy/searxng/settings.yml:/etc/searxng/settings.yml:ro
     networks:

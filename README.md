@@ -64,6 +64,7 @@ http://localhost:3000 を開きます。講師用の管理画面（`/presenter`�
 | `RAG_EMBED_QUERY_PREFIX` / `RAG_EMBED_DOC_PREFIX` | 埋め込みモデルが要求するプレフィックス | 空文字 |
 | `SEARXNG_URL` | Web検索に使うSearXNGのURL。**未設定ならWeb検索は無効**（docker-composeでは `http://searxng:8080`） | なし |
 | `SEARXNG_SECRET` | SearXNGの秘密鍵（docker-composeのsearxngサービスに渡す） | `aichat-handson-change-me` |
+| `SEARXNG_CONTACT_URL` | SearXNGのWikipediaエンジンが問い合わせのたびにWikipediaへ送る連絡先（URLまたは`mailto:`アドレス）。空だとWikipediaエンジンは使えない | このリポジトリのURL |
 | `WEB_SEARCH_TOP_K` | LLMに渡す検索結果の件数 | `5` |
 | `WEB_SEARCH_TIMEOUT_MS` / `WEB_SEARCH_QUERY_TIMEOUT_MS` | 検索 / 検索キーワード生成のタイムアウト | `8000` / `15000` |
 | `WEB_SEARCH_LANGUAGE` | 検索する言語 | `ja` |
