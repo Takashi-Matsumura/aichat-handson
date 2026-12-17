@@ -31,7 +31,7 @@ function shortModelName(info: ModelInfo, n: 1 | 2): string {
 export function ChatHeader({ modelInfos, selectedModel, model1Enabled, panelOpen, panelMounted, onSwitchModel, onTogglePanel }: Props) {
   // スマホ幅では左右を中身の幅だけにして中央のモデル切替に幅を回す（左右を等幅にすると中央が押し込まれてモデル名が折り返す）
   return (
-    <header className="flex-none bg-white dark:bg-zinc-800 border-b border-gray-200 dark:border-zinc-700 px-3 sm:px-4 py-3 grid grid-cols-[auto_1fr_auto] sm:grid-cols-[1fr_auto_1fr] items-center gap-1 sm:gap-2">
+    <header className="flex-none bg-white dark:bg-zinc-800 border-b border-gray-200 dark:border-zinc-700 px-2 sm:px-4 py-3 grid grid-cols-[auto_minmax(0,1fr)_auto] sm:grid-cols-[1fr_auto_1fr] items-center gap-1 sm:gap-2">
       <div className="flex items-center gap-2 justify-self-start">
         <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="text-ocean-700 flex-none">
           <path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z" />
@@ -49,7 +49,8 @@ export function ChatHeader({ modelInfos, selectedModel, model1Enabled, panelOpen
         </p>
       </div>
       {/* モデル選択（パネルを閉じているときは手動切替可、開いているときはページに応じて自動切替） */}
-      <div className="aqua-segment flex items-center gap-0.5 rounded-full p-0.5 justify-self-center">
+      {/* スマホ幅では余白を詰め、それでも入り切らないモデル名は末尾を省略して、ヘッダーを画面の外へはみ出させない */}
+      <div className="aqua-segment flex items-center gap-0.5 rounded-full p-0.5 justify-self-center min-w-0 max-w-full">
         {([1, 2] as const).map((n) => {
           const locked = n === 1 && !model1Enabled
           const offline = modelInfos[n].checked && !modelInfos[n].online
@@ -69,7 +70,7 @@ export function ChatHeader({ modelInfos, selectedModel, model1Enabled, panelOpen
                   ? 'ハンズオンページに応じて自動切替'
                   : (modelInfos[n].model ?? `ポート ${n === 1 ? 8080 : 8081}`)
             }
-            className={`aqua-segment-item flex items-center gap-1.5 whitespace-nowrap px-2 sm:px-3 py-1 rounded-full text-xs font-medium ${
+            className={`aqua-segment-item flex min-w-0 items-center gap-1 sm:gap-1.5 whitespace-nowrap px-1.5 sm:px-3 py-1 rounded-full text-xs font-medium ${
               unavailable
                 ? 'cursor-not-allowed opacity-40'
                 : selectedModel === n
@@ -84,13 +85,13 @@ export function ChatHeader({ modelInfos, selectedModel, model1Enabled, panelOpen
                 modelInfos[n].online ? 'bg-green-400' : 'bg-gray-300 dark:bg-zinc-600'
               }`}
             />
-            {shortModelName(modelInfos[n], n)}
+            <span className="truncate">{shortModelName(modelInfos[n], n)}</span>
           </button>
           )
         })}
       </div>
 
-      <div className="flex items-center gap-1 sm:gap-2 justify-self-end">
+      <div className="flex items-center gap-0.5 sm:gap-2 justify-self-end">
         {/* 確認テスト（ハンズオン後の理解度チェック）へのリンク */}
         <Link
           href="/quiz"
