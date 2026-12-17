@@ -1,18 +1,20 @@
 'use client'
 
 import { useEffect, useState } from 'react'
+import type { Notice } from '@/lib/presenter/notice-types'
 
 export type Broadcast = { broadcastId: string; title: string; body: string }
 
 const DISMISSED_KEY = 'handson-broadcast-dismissed'
 
-// 講師からのプロンプト配信(/presenter「プロンプト配信」タブ)をリアルタイムに受け取る。
+// 講師からのプロンプト配信と、画面上部のお知らせ(どちらも /presenter「プロンプト配信」タブ)をリアルタイムに受け取る。
 // SSEで受け取った最新1件のみ保持する。EventSourceはブラウザが自動再接続するため、
 // 会場のWi-Fiが不安定でも復帰する。接続直後にサーバーが現在の状態を必ず1回送るので、
 // 途中参加時も最新の配信状態に揃う。
 export function useBroadcast() {
   const [broadcast, setBroadcast] = useState<Broadcast | null>(null)
   const [modalOpen, setModalOpen] = useState(false)
+  const [notice, setNotice] = useState<Notice | null>(null)
 
   useEffect(() => {
     const es = new EventSource('/api/broadcast/stream')
@@ -33,6 +35,13 @@ export function useBroadcast() {
         // 壊れたデータは無視する
       }
     }
+    es.addEventListener('notice', (e) => {
+      try {
+        setNotice(JSON.parse(e.data).notice ?? null)
+      } catch {
+        // 壊れたデータは無視する
+      }
+    })
     return () => es.close()
   }, [])
 
@@ -51,5 +60,5 @@ export function useBroadcast() {
     }
   }
 
-  return { broadcast, modalOpen, openModal, closeModal }
+  return { broadcast, notice, modalOpen, openModal, closeModal }
 }

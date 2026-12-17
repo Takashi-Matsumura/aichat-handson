@@ -71,7 +71,7 @@ export default function Home() {
   const [streamingIndex, setStreamingIndex] = useState<number | null>(null)
   const [elapsedSec, setElapsedSec] = useState(0)
   // 講師からのプロンプト配信(/presenter「プロンプト配信」タブ)
-  const { broadcast, modalOpen: broadcastModalOpen, openModal: openBroadcastModal, closeModal: closeBroadcastModal } = useBroadcast()
+  const { broadcast, notice, modalOpen: broadcastModalOpen, openModal: openBroadcastModal, closeModal: closeBroadcastModal } = useBroadcast()
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth' })
@@ -582,7 +582,7 @@ export default function Home() {
       />
 
       {/* テキストを開いている間は、読む場所を狭めないよう案内を隠す */}
-      {panelMounted && !panelOpen && <LearningNotice onOpenText={openPanelFromNotice} />}
+      {notice && panelMounted && !panelOpen && <LearningNotice key={notice.id} notice={notice} onOpenText={openPanelFromNotice} />}
 
       <div className="flex-1 flex flex-col md:flex-row overflow-hidden relative">
         <div className={`flex-1 flex flex-col min-w-0 min-h-0 ${

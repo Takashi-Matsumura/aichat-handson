@@ -37,6 +37,7 @@ services:
       RAG_EMBED_DOC_PREFIX:       ${RAG_EMBED_DOC_PREFIX:-}
       ANALYTICS_DB_PATH:          ${ANALYTICS_DB_PATH:-./data/analytics.db}
       PRESENTER_PROMPTS_PATH:     ${PRESENTER_PROMPTS_PATH:-./data/presenter-prompts.json}
+      NOTICE_PATH:                ${NOTICE_PATH:-./data/notice.json}
       # Web検索（インターネット情報を使った回答）。下の searxng サービスに問い合わせる。
       # 空にするとWeb検索機能は無効になる。
       SEARXNG_URL:                ${SEARXNG_URL-http://searxng:8080}
