@@ -41,14 +41,14 @@ export function LearningNotice({ onOpenText }: { onOpenText: () => void }) {
       aria-label="お知らせ"
       className="flex-none flex items-start sm:items-center gap-2 border-b border-ocean-200 dark:border-ocean-800 bg-ocean-50 dark:bg-ocean-900/40 px-3 sm:px-4 py-2"
     >
-      <div className="flex-1 min-w-0 flex flex-col sm:flex-row sm:items-center sm:justify-center gap-2 sm:gap-4">
-        <div className="text-xs leading-relaxed text-gray-700 dark:text-zinc-200">
-          <p>
+      <div className="flex-1 min-w-0 flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-4">
+        {/* 文章だけを右から左へ流す(動きは globals.css の .notice-marquee)。ボタンは押しやすいよう動かさない */}
+        <div className="notice-marquee sm:flex-1 min-w-0 text-sm leading-relaxed text-gray-700 dark:text-zinc-200">
+          <p className="notice-marquee-text">
             <span className="font-semibold">AIの基本を学べます：</span>
             「ハンズオンテキスト」（全{HANDSON_PAGES.length}テーマ）と、理解度を試せる「確認テスト」をご用意しています。
+            <span className="text-gray-500 dark:text-zinc-400">閲覧数やテスト結果は匿名で集計し、個人の成績はサーバーに記録しません。</span>
           </p>
-          {/* スマホ幅では場所を取りすぎるので省く(同じ説明はテキストとテストの画面にもある) */}
-          <p className="hidden sm:block text-gray-500 dark:text-zinc-400">閲覧数やテスト結果は匿名で集計し、個人の成績はサーバーに記録しません。</p>
         </div>
         <div className="flex-none flex gap-2">
           <button type="button" onClick={onOpenText} className="aqua aqua-blue whitespace-nowrap rounded-full px-3 py-1 text-xs font-medium">

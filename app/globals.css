@@ -307,3 +307,28 @@ body {
     }
   }
 }
+
+/* 案内の文章を、右端の外から左端の外まで一定の速さで流し続ける(LearningNotice)。
+   読みたいときに止められるよう、マウスを乗せている間は止める。
+   OSで動きを減らす設定にしている人には、流さずに折り返して全文を見せる。 */
+@layer components {
+  .notice-marquee {
+    container-type: inline-size;
+    overflow: hidden;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .notice-marquee-text {
+      width: max-content;
+      white-space: nowrap;
+      will-change: transform;
+      animation: notice-marquee 22s linear infinite;
+    }
+    .notice-marquee:hover .notice-marquee-text {
+      animation-play-state: paused;
+    }
+  }
+}
+@keyframes notice-marquee {
+  from { transform: translateX(100cqw); }
+  to { transform: translateX(-100%); }
+}
