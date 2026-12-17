@@ -4,6 +4,7 @@ import { startTransition, useState, useRef, useEffect, FormEvent } from 'react'
 import HandsonPanel from './components/HandsonPanel'
 import PromptBroadcastModal from './components/PromptBroadcastModal'
 import { ChatHeader, type ModelInfo } from './components/chat/ChatHeader'
+import { LearningNotice } from './components/chat/LearningNotice'
 import { ChatWelcome, SuggestedPrompts } from './components/chat/ChatWelcome'
 import { HowtoVideoCard } from './components/HowtoVideo'
 import { ChatMessageItem } from './components/chat/ChatMessageItem'
@@ -261,6 +262,13 @@ export default function Home() {
       if (next) setPanelFull(false)
       return next
     })
+  }
+
+  // 案内の帯から開く場合。モデル1で会話中だと、パネルを開いたときのモデル切り替えで会話が消えるため、先に確かめる。
+  function openPanelFromNotice() {
+    const clearsChat = messages.length > 0 && selectedModel !== 2 && modelInfos[2].online
+    if (clearsChat && !window.confirm('テキストを開くとモデルが切り替わり、今の会話は消えます。開きますか？')) return
+    togglePanel()
   }
 
   function toggleThinking() {
@@ -572,6 +580,9 @@ export default function Home() {
         onSwitchModel={switchModel}
         onTogglePanel={togglePanel}
       />
+
+      {/* テキストを開いている間は、読む場所を狭めないよう案内を隠す */}
+      {panelMounted && !panelOpen && <LearningNotice onOpenText={openPanelFromNotice} />}
 
       <div className="flex-1 flex flex-col md:flex-row overflow-hidden relative">
         <div className={`flex-1 flex flex-col min-w-0 min-h-0 ${
