@@ -12,7 +12,12 @@ type RecordInput = {
   model: string
   promptText: string
   responseText?: string
-  latencyMs: number
+  /** AIサーバーが応答を返し始めてから終わるまで。失敗時は平均を歪めないよう渡さない。 */
+  latencyMs?: number
+  /** リクエストを受けてから最初の文字が届くまで(検索・順番待ちを含む)。 */
+  firstTokenMs?: number
+  /** リクエストを受けてから応答が終わるまで(検索・順番待ちを含む)。 */
+  totalMs?: number
   usage?: { inputTokens?: number; outputTokens?: number }
   status?: 'success' | 'error'
   errorMessage?: string
@@ -38,6 +43,8 @@ export async function recordAndClassify(input: RecordInput): Promise<void> {
     outputTokens: input.usage?.outputTokens,
     estimatedCost: estimateCost(input.model, input.usage?.inputTokens, input.usage?.outputTokens),
     latencyMs: input.latencyMs,
+    firstTokenMs: input.firstTokenMs,
+    totalMs: input.totalMs,
     status,
     errorMessage: input.errorMessage,
     createdAt: new Date(),

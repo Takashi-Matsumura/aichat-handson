@@ -83,3 +83,21 @@ export function replaceUpstreamErrors(
     }),
   )
 }
+
+export type OpenAIStreamChunk = {
+  choices?: { delta?: { content?: string } }[]
+  usage?: { prompt_tokens?: number; completion_tokens?: number }
+  error?: unknown
+}
+
+// llama.cpp の OpenAI互換SSEの1行("data: {...}")をパースする。[DONE]や不正なJSONはnullを返す。
+export function parseSSELine(line: string): OpenAIStreamChunk | null {
+  if (!line.startsWith('data:')) return null
+  const payload = line.slice(5).trim()
+  if (payload === '[DONE]') return null
+  try {
+    return JSON.parse(payload)
+  } catch {
+    return null
+  }
+}

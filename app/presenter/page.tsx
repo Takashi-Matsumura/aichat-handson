@@ -2,6 +2,7 @@
 
 import { useState } from 'react'
 import { AdminStatsPanel } from '@/app/components/dashboard/AdminStatsPanel'
+import { LoadPanel } from '@/app/components/dashboard/LoadPanel'
 import { PromptBroadcastPanel } from '@/app/components/presenter/PromptBroadcastPanel'
 import { PresenterTabs, type PresenterTab } from '@/app/components/presenter/PresenterTabs'
 import { AccessPanel } from '@/app/components/presenter/AccessPanel'
@@ -29,7 +30,12 @@ export default function PresenterPage() {
 
         {tab === 'prompts' && <PromptBroadcastPanel />}
 
-        {tab === 'stats' && <AdminStatsPanel />}
+        {tab === 'stats' && (
+          <>
+            <LoadPanel />
+            <AdminStatsPanel />
+          </>
+        )}
       </div>
     </div>
   )
