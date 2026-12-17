@@ -1,11 +1,12 @@
 'use client'
 
-export type PresenterTab = 'access' | 'rag' | 'prompts' | 'stats'
+export type PresenterTab = 'access' | 'rag' | 'prompts' | 'learning' | 'stats'
 
 const TABS: { id: PresenterTab; label: string }[] = [
   { id: 'access', label: 'アクセスURL' },
   { id: 'rag', label: 'RAGソース' },
   { id: 'prompts', label: 'プロンプト配信' },
+  { id: 'learning', label: '学習状況' },
   { id: 'stats', label: '利用統計' },
 ]
 
@@ -34,7 +35,7 @@ export function PresenterTabs({ tab, onChange }: { tab: PresenterTab; onChange: 
             key={id}
             type="button"
             onClick={() => onChange(id)}
-            className={`aqua-segment-item flex-auto sm:flex-1 whitespace-nowrap rounded-full px-1.5 sm:px-3 py-1.5 text-xs sm:text-sm font-medium ${tab === id ? 'aqua aqua-blue' : ''}`}
+            className={`aqua-segment-item flex-auto sm:flex-1 whitespace-nowrap rounded-full px-0.5 sm:px-3 py-1.5 text-[10px] sm:text-sm font-medium ${tab === id ? 'aqua aqua-blue' : ''}`}
           >
             {label}
           </button>

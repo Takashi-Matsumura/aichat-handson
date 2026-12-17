@@ -1,7 +1,8 @@
 // 確認テストの成績履歴の保存先。
 //
-// lib/personal-stats.ts と同じ方針: サーバーには個人の成績を一切保存せず、受講者のブラウザの
-// localStorage にだけ残す。保存するのは日時と点数のみで、問題文や回答内容は保存しない。
+// lib/personal-stats.ts と同じ方針: 個人の成績は受講者のブラウザの localStorage にだけ残す。
+// サーバーには、個人と結び付かない日別の合計(lib/learning/)だけを送る。
+// 保存するのは日時と点数のみで、問題文や回答内容は保存しない。
 
 const STORAGE_KEY = 'handson-quiz-history'
 const MAX_ENTRIES = 20

@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { startTransition, useEffect, useReducer, useRef, useState } from 'react'
 import { HANDSON_PAGES } from '@/lib/handson/pages'
 import { loadQuizHistory, recordQuizResult, type QuizHistoryEntry, type QuizPageScore } from '@/lib/quiz-history'
+import { reportQuizResult } from '@/lib/learning/client'
 import { readNdjsonStream } from '@/lib/quiz/ndjson'
 import type { QuizItem, QuizStreamEvent } from '@/lib/quiz/schema'
 import { ExtraHelp } from './ExtraHelp'
@@ -15,6 +16,7 @@ const CHOICE_LABELS = ['A', 'B', 'C', 'D']
 type State = {
   view: 'intro' | 'running' | 'error' | 'result'
   runId: number // 「もう一度」のたびに増やす(履歴を1回だけ記録するため)
+  serverRunId: string // 結果を匿名の集計に加えるときの受験ID(サーバーが発行する)
   message: string
   items: QuizItem[]
   planned: number // 予定の出題数(生成が一部失敗すると、実際の出題数 items.length はこれより少なくなる)
@@ -34,6 +36,7 @@ type Action =
 const initialState: State = {
   view: 'intro',
   runId: 0,
+  serverRunId: '',
   message: '',
   items: [],
   planned: 0,
@@ -55,7 +58,7 @@ function reducer(state: State, action: Action): State {
     case 'event': {
       if (state.view !== 'running') return state
       const e = action.event
-      if (e.type === 'start') return { ...state, planned: e.total }
+      if (e.type === 'start') return { ...state, planned: e.total, serverRunId: e.runId }
       if (e.type === 'question') return { ...state, items: [...state.items, e.item], answers: [...state.answers, null] }
       if (e.type === 'done') return finishIfWaiting({ ...state, done: true })
       // error: 1問も届いていなければエラー画面、届いていればそこまでの問題で続ける
@@ -126,11 +129,13 @@ export default function QuizPage() {
     if (state.view !== 'result' || recordedRunId.current === state.runId) return
     recordedRunId.current = state.runId
     const answers = state.items.map((_, i) => state.answers[i] ?? -1)
+    const pages = scoreByPage(state.items, answers)
+    reportQuizResult(state.serverRunId, pages)
     recordQuizResult({
       at: new Date().toISOString(),
       correct: state.items.filter((q, i) => q.answerIndex === answers[i]).length,
       total: state.items.length,
-      pages: scoreByPage(state.items, answers),
+      pages,
     })
   }, [state])
 
@@ -255,7 +260,7 @@ function Intro({ history, onStart }: { history: QuizHistoryEntry[]; onStart: () 
         <ul className="list-disc pl-5 text-sm text-foreground/70 space-y-1">
           <li>4択問題が10問出題されます。1問ずつ答えると、すぐに正解と解説が表示されます。</li>
           <li>問題はAIがその場で作るため、受けるたびに内容が変わります。何度でも挑戦できます。</li>
-          <li>結果はこのブラウザにだけ記録されます（講師やサーバーには送られません）。</li>
+          <li>あなたの成績はこのブラウザにだけ記録されます。講師には、誰のものか分からない形で、全員分をまとめた受験回数・得点・正答率だけが伝わります。</li>
         </ul>
         <p className="text-xs text-foreground/50">
           ※ AIが作った問題なので、まれに不自然な問題や誤りが含まれることがあります。気づいたら、それも「AIの回答をうのみにしない」練習だと思って、テキストで確かめてみてください。
