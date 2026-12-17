@@ -9,14 +9,16 @@ import { searchWeb } from '@/lib/web/search'
 import { generateSearchQuery } from '@/lib/web/query'
 import { buildWebContextBlock, formatToday, type WebSearchInfo } from '@/lib/web/prompt'
 import { isWebSearchConfigured } from '@/lib/web/config'
-import { LLAMA_MODEL, LLAMA_URLS, NO_BUILTIN_REASONING } from '@/lib/llama/config'
+import { LLAMA_MODEL, LLAMA_URLS, NO_BUILTIN_REASONING, type ModelIndex } from '@/lib/llama/config'
 import { MAX_MESSAGES, MAX_TOTAL_CHARS, parseMessages } from '@/lib/chat/limits'
 import { readJsonObject } from '@/lib/http/json'
 import { ANALYTICS_MODEL_NAMES } from '@/lib/llama/models'
-import { THINKING_SYSTEM_PROMPT, prependThinkPrefill, withThinkPrefill } from '@/lib/llm/think'
+import { THINK_PREFILL, THINKING_SYSTEM_PROMPT, prependThinkPrefill, withThinkPrefill } from '@/lib/llm/think'
 import { RALLY_SYSTEM_PROMPT, resolveMaxTokens } from '@/lib/chat/rally'
 import { STREAM_ERROR_MESSAGE } from '@/lib/chat/messages'
-import { replaceUpstreamErrors } from '@/lib/llm/stream'
+import { parseSSELine, replaceUpstreamErrors } from '@/lib/llm/stream'
+import { drainAssistantStream } from '@/lib/chat/drain'
+import { trackChat, type ChatTracker } from '@/lib/load/tracker'
 
 // 1リクエストあたりの生成トークン数の上限。モデルが reasoning_content を延々と吐き続けるなど
 // 万一ストップトークンに到達しない場合でも、応答時間を必ず有限にするための安全弁。
@@ -46,6 +48,8 @@ function lastUserMessageContent(messages: { role: string; content: string }[]): 
 }
 
 export async function POST(request: NextRequest) {
+  // 受講者の体感に合わせ、応答時間は検索や順番待ちも含めてリクエストの受信時点から測る
+  const receivedAt = Date.now()
   const payload = await readJsonObject(request)
   const messages = parseMessages(payload?.messages)
   if (!messages) {
@@ -54,10 +58,7 @@ export async function POST(request: NextRequest) {
       { status: 400 }
     )
   }
-  const { thinking, modelIndex, rag, web } = payload!
-  // 真偽値以外(文字列の "false" など)は OFF として扱う
-  const rally = payload!.rally === true
-  const n = modelIndex === 2 ? 2 : 1
+  const n = payload!.modelIndex === 2 ? 2 : 1
   // フロント側の制御をすり抜けて直接APIが叩かれた場合の保険。
   if (n === 1 && !isModel1Enabled()) {
     return Response.json(
@@ -65,7 +66,29 @@ export async function POST(request: NextRequest) {
       { status: 403 }
     )
   }
+  // 処理中の件数として数える。応答を返せた場合は、ストリームを読み切った時点で終了になる。
+  const chat = trackChat()
+  try {
+    return await respond(request, payload!, messages, n, chat, receivedAt)
+  } catch (err) {
+    chat.finish()
+    throw err
+  }
+}
+
+async function respond(
+  request: NextRequest,
+  payload: Record<string, unknown>,
+  messages: NonNullable<ReturnType<typeof parseMessages>>,
+  n: ModelIndex,
+  chat: ChatTracker,
+  receivedAt: number,
+): Promise<Response> {
+  const { thinking, rag, web } = payload
+  // 真偽値以外(文字列の "false" など)は OFF として扱う
+  const rally = payload.rally === true
   const LLAMA_URL = LLAMA_URLS[n]
+  const analyticsModel = ANALYTICS_MODEL_NAMES[n]
   const { sid, setCookieHeader } = getOrCreateSessionId(request)
   registerActiveSession(sid)
   const promptText = lastUserMessageContent(messages)
@@ -109,6 +132,11 @@ export async function POST(request: NextRequest) {
     : messages
   // 推論モードでは思考を日本語の <think> から必ず書き始めさせる(lib/llm/think.ts)
   const allMessages = thinking ? withThinkPrefill(baseMessages) : baseMessages
+  // 失敗も利用統計のエラー率に含める。上流のエラー本文は保存せず、種類だけを残す。
+  const recordFailure = (errorMessage: string) => {
+    chat.finish()
+    after(() => recordAndClassify({ llamaUrl: LLAMA_URL, model: analyticsModel, promptText, status: 'error', errorMessage }))
+  }
   let upstream: Response
   try {
     upstream = await fetch(`${LLAMA_URL}/v1/chat/completions`, {
@@ -125,12 +153,14 @@ export async function POST(request: NextRequest) {
       }),
     })
   } catch {
+    recordFailure('connect_failed')
     return Response.json(
       { error: 'AIサーバーに接続できませんでした。llama.cpp サーバーが起動しているか確認してください。' },
       { status: 503 }
     )
   }
   if (!upstream.ok) {
+    recordFailure(`upstream_${upstream.status}`)
     // 上流のエラー本文には内部構成(モデルのパス等)が含まれうるため、サーバーログにだけ残す。
     const text = await upstream.text().catch(() => '')
     console.error(`[chat] llama.cpp returned ${upstream.status}: ${text.slice(0, 1000)}`)
@@ -143,18 +173,39 @@ export async function POST(request: NextRequest) {
   // 利用状況分析のため、クライアントへ流すストリームとは別にもう1本複製(tee)して
   // 応答全文とトークン使用量を回収する。tee は同期的な複製で消費順に影響しないため、
   // クライアント側のストリーミング体感は変わらない。
-  const upstreamBody = thinking ? prependThinkPrefill(upstream.body!) : upstream.body!
-  const [toClient, toSniff] = upstreamBody.tee()
+  // after() は応答の完了後に実行されるので、最初の文字までの時間を測れるよう読み取りは今から始める。
+  const [upstreamForClient, toSniff] = upstream.body!.tee()
+  const toClient = thinking ? prependThinkPrefill(upstreamForClient) : upstreamForClient
   const startedAt = Date.now()
-  const analyticsModel = ANALYTICS_MODEL_NAMES[n] ?? LLAMA_MODEL
+  let firstTokenMs: number | undefined
+  const drained = drainAssistantStream(toSniff, () => {
+    firstTokenMs = Date.now() - receivedAt
+    chat.firstToken()
+  }).then((result) => {
+    chat.finish()
+    return { ...result, finishedAt: Date.now() }
+  })
   after(async () => {
-    const { text, usage } = await drainAssistantStream(toSniff)
+    const { text, usage, failed, finishedAt } = await drained
+    if (failed) {
+      await recordAndClassify({
+        llamaUrl: LLAMA_URL,
+        model: analyticsModel,
+        promptText,
+        usage,
+        status: 'error',
+        errorMessage: 'stream_error',
+      })
+      return
+    }
     await recordAndClassify({
       llamaUrl: LLAMA_URL,
       model: analyticsModel,
       promptText,
-      responseText: text,
-      latencyMs: Date.now() - startedAt,
+      responseText: thinking ? THINK_PREFILL + text : text,
+      latencyMs: finishedAt - startedAt,
+      firstTokenMs,
+      totalMs: finishedAt - receivedAt,
       usage,
     })
   })
@@ -191,55 +242,6 @@ function prependEvent(stream: ReadableStream<Uint8Array>, event: Record<string, 
       },
     })
   )
-}
-
-type OpenAIStreamChunk = {
-  choices?: { delta?: { content?: string } }[]
-  usage?: { prompt_tokens?: number; completion_tokens?: number }
-}
-
-// llama.cpp の OpenAI互換SSEの1行("data: {...}")をパースする。[DONE]や不正なJSONはnullを返す。
-function parseSSELine(line: string): OpenAIStreamChunk | null {
-  if (!line.startsWith('data: ')) return null
-  const payload = line.slice(6).trim()
-  if (payload === '[DONE]') return null
-  try {
-    return JSON.parse(payload)
-  } catch {
-    return null
-  }
-}
-
-// ストリームを読み切り、assistantの応答全文とトークン使用量を回収する。
-// クライアントへの配信には使わない（利用状況分析専用）。
-async function drainAssistantStream(
-  stream: ReadableStream<Uint8Array>
-): Promise<{ text: string; usage?: { inputTokens?: number; outputTokens?: number } }> {
-  const reader = stream.getReader()
-  const decoder = new TextDecoder()
-  let buffer = ''
-  let text = ''
-  let usage: { inputTokens?: number; outputTokens?: number } | undefined
-
-  while (true) {
-    const { done, value } = await reader.read()
-    if (done) break
-    buffer += decoder.decode(value, { stream: true })
-    const lines = buffer.split('\n')
-    buffer = lines.pop() ?? ''
-
-    for (const line of lines) {
-      const parsed = parseSSELine(line)
-      if (!parsed) continue
-      const delta = parsed.choices?.[0]?.delta?.content
-      if (delta) text += delta
-      if (parsed.usage) {
-        usage = { inputTokens: parsed.usage.prompt_tokens, outputTokens: parsed.usage.completion_tokens }
-      }
-    }
-  }
-
-  return { text, usage }
 }
 
 // クライアント向けストリームの末尾に、個人統計(ブラウザ側で集計・保持)用の

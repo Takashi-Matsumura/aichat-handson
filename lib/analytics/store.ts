@@ -24,6 +24,8 @@ export type AiRequestRecord = {
   outputTokens?: number;
   estimatedCost?: number;
   latencyMs?: number;
+  firstTokenMs?: number;
+  totalMs?: number;
   status: "success" | "error";
   errorMessage?: string;
   createdAt: Date;
@@ -33,8 +35,8 @@ export function addRequest(record: AiRequestRecord): void {
   getDb()
     .prepare(
       `INSERT INTO ai_requests
-        (id, provider, model, input_tokens, output_tokens, estimated_cost, latency_ms, status, error_message, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        (id, provider, model, input_tokens, output_tokens, estimated_cost, latency_ms, first_token_ms, total_ms, status, error_message, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     )
     .run(
       record.id,
@@ -44,6 +46,8 @@ export function addRequest(record: AiRequestRecord): void {
       record.outputTokens ?? null,
       record.estimatedCost ?? null,
       record.latencyMs ?? null,
+      record.firstTokenMs ?? null,
+      record.totalMs ?? null,
       record.status,
       record.errorMessage ?? null,
       record.createdAt.toISOString(),

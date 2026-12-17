@@ -90,6 +90,7 @@ export function AdminStatsPanel() {
         <StatTile
           label="平均レスポンス時間"
           value={summary.averageLatencyMs != null ? `${(summary.averageLatencyMs / 1000).toFixed(1)}秒` : '-'}
+          hint="AIが返し始めてからの時間です。待ち時間を含む値は「負荷状況」をご覧ください"
         />
         <StatTile label="エラー率" value={`${(summary.errorRate * 100).toFixed(1)}%`} />
       </div>
