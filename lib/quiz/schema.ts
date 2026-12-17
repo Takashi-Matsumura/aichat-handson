@@ -21,10 +21,10 @@ export type QuizItem = QuizQuestion & {
 }
 
 // /api/quiz のレスポンス(NDJSON: 1行に1イベント)。
-// start で予定の出題数を伝え、問題ができるたびに question を送り、最後に done(作れた問数)を送る。
+// start で予定の出題数と、結果の匿名集計に使う受験ID(lib/learning/runs.ts)を伝え、問題ができるたびに question を送り、最後に done(作れた問数)を送る。
 // 1問も作れなかった場合や、順番待ちがあふれた場合は error を送って終わる。
 export type QuizStreamEvent =
-  | { type: 'start'; total: number }
+  | { type: 'start'; total: number; runId: string }
   | { type: 'question'; item: QuizItem }
   | { type: 'done'; count: number }
   | { type: 'error'; message: string }

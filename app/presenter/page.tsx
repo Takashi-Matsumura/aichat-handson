@@ -2,6 +2,7 @@
 
 import { useState } from 'react'
 import { AdminStatsPanel } from '@/app/components/dashboard/AdminStatsPanel'
+import { LearningPanel } from '@/app/components/dashboard/LearningPanel'
 import { LoadPanel } from '@/app/components/dashboard/LoadPanel'
 import { PromptBroadcastPanel } from '@/app/components/presenter/PromptBroadcastPanel'
 import { PresenterTabs, type PresenterTab } from '@/app/components/presenter/PresenterTabs'
@@ -29,6 +30,8 @@ export default function PresenterPage() {
         {tab === 'rag' && <RagSourcesPanel rag={rag} />}
 
         {tab === 'prompts' && <PromptBroadcastPanel />}
+
+        {tab === 'learning' && <LearningPanel />}
 
         {tab === 'stats' && (
           <>

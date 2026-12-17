@@ -46,6 +46,28 @@ function createDb(): DatabaseSync {
       slots1 INTEGER,
       slots2 INTEGER
     );
+    -- 学習状況(lib/learning/)。匿名の日別合計だけを持ち、1件ごとの記録は残さない
+    CREATE TABLE IF NOT EXISTS learning_texts (
+      day TEXT NOT NULL,
+      page_id INTEGER NOT NULL,
+      views INTEGER NOT NULL DEFAULT 0,
+      prompt_uses INTEGER NOT NULL DEFAULT 0,
+      quiz_correct INTEGER NOT NULL DEFAULT 0,
+      quiz_total INTEGER NOT NULL DEFAULT 0,
+      PRIMARY KEY (day, page_id)
+    );
+    CREATE TABLE IF NOT EXISTS learning_quiz (
+      day TEXT PRIMARY KEY,
+      started INTEGER NOT NULL DEFAULT 0,
+      failed INTEGER NOT NULL DEFAULT 0
+    );
+    CREATE TABLE IF NOT EXISTS learning_scores (
+      day TEXT NOT NULL,
+      correct INTEGER NOT NULL,
+      total INTEGER NOT NULL,
+      count INTEGER NOT NULL,
+      PRIMARY KEY (day, correct, total)
+    );
   `);
   // 既存のDBには後から追加した列が無いので補う。
   const columns = db.prepare("PRAGMA table_info(ai_requests)").all().map((c) => c.name);

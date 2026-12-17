@@ -7,6 +7,7 @@ import remarkMath from 'remark-math'
 import remarkCjkFriendly from 'remark-cjk-friendly'
 import rehypeKatex from 'rehype-katex'
 import { HANDSON_PAGES } from '@/lib/handson/pages'
+import { reportPromptUse, reportTextView } from '@/lib/learning/client'
 
 type Props = {
   isOpen: boolean
@@ -17,6 +18,9 @@ type Props = {
 }
 
 const PAGES = HANDSON_PAGES
+
+// タブを順に開いただけのものを「読まれた」と数えないよう、この秒数だけ表示されてから数える。
+const VIEW_SECONDS = 10
 
 function extractText(node: React.ReactNode): string {
   if (typeof node === 'string' || typeof node === 'number') return String(node)
@@ -105,6 +109,19 @@ export default function HandsonPanel({ isOpen, isFull, onSetFull, onUsePrompt, o
 
   const content = contents[currentPage]
   const hasError = fetchError[currentPage]
+  const isReading = isOpen && content !== undefined
+
+  // 実際に画面に出ていた秒数を数え、読まれた回数の匿名集計(/presenter「学習状況」)に加える
+  useEffect(() => {
+    if (!isReading) return
+    let seconds = 0
+    const timer = setInterval(() => {
+      if (document.hidden || ++seconds < VIEW_SECONDS) return
+      clearInterval(timer)
+      reportTextView(currentPage)
+    }, 1000)
+    return () => clearInterval(timer)
+  }, [isReading, currentPage])
 
   // フォントサイズ変更ボタン（デスクトップはタイトル行、モバイルはタブ行に表示する）
   const fontButtons = (
@@ -258,7 +275,10 @@ export default function HandsonPanel({ isOpen, isFull, onSetFull, onUsePrompt, o
                       </pre>
                       <button
                         type="button"
-                        onClick={() => onUsePrompt(text)}
+                        onClick={() => {
+                          onUsePrompt(text)
+                          reportPromptUse(currentPage)
+                        }}
                         aria-label="入力"
                         title="入力"
                         className="aqua aqua-blue absolute top-2 right-2 w-7 h-7 flex items-center justify-center rounded-full"
@@ -275,6 +295,9 @@ export default function HandsonPanel({ isOpen, isFull, onSetFull, onUsePrompt, o
             >
               {content}
             </ReactMarkdown>
+            <p className="not-prose mt-8 text-xs text-gray-400 dark:text-zinc-500">
+              研修の改善のため、テキストが読まれた回数と例文が使われた回数を匿名で集計しています。
+            </p>
           </div>
         )}
       </div>

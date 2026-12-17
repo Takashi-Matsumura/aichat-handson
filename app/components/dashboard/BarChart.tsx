@@ -17,7 +17,8 @@ export function BarChart({ items, valueFormatter }: Props) {
   return (
     <ul className="flex flex-col gap-2">
       {items.map((item) => {
-        const pct = Math.max((item.value / max) * 100, 2);
+        // 小さい値も見えるよう最低幅を付けるが、0件には棒を出さない
+        const pct = item.value > 0 ? Math.max((item.value / max) * 100, 2) : 0;
         return (
           <li key={item.label} className="group relative">
             <div
