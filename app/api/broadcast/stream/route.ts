@@ -8,6 +8,8 @@
 // 自動再接続してくれるので、会場のWi-Fiが不安定でも復帰する。
 
 import { getBroadcast, subscribe, type Broadcast } from '@/lib/presenter/broadcast'
+import { getVisibleNotice, subscribeNotice } from '@/lib/presenter/notice'
+import type { Notice } from '@/lib/presenter/notice-types'
 
 export const dynamic = 'force-dynamic'
 
@@ -26,6 +28,11 @@ const SSE_HEADERS = {
 function encodeBroadcastEvent(broadcast: Broadcast | null, retryMs?: number): string {
   const retry = retryMs === undefined ? '' : `retry: ${retryMs}\n`
   return `${retry}data: ${JSON.stringify({ broadcast })}\n\n`
+}
+
+// 画面上部のお知らせ。プロンプト配信とは別の名前のイベントにして、受け取る側で区別できるようにする。
+function encodeNoticeEvent(notice: Notice | null): string {
+  return `event: notice\ndata: ${JSON.stringify({ notice })}\n\n`
 }
 
 export async function GET() {
@@ -55,11 +62,17 @@ export async function GET() {
         // 上限に達している: 現在の配信内容だけ渡して切断する。EventSource は retry 後に
         // 自動で再接続するので、空きができれば通常どおり購読に戻る。
         send(encodeBroadcastEvent(getBroadcast(), FULL_RETRY_MS))
+        send(encodeNoticeEvent(getVisibleNotice()))
         controller.close()
         return
       }
-      unsubscribe = unsub
+      const unsubNotice = subscribeNotice(notice => send(encodeNoticeEvent(notice)))
+      unsubscribe = () => {
+        unsub()
+        unsubNotice()
+      }
       send(encodeBroadcastEvent(getBroadcast(), NORMAL_RETRY_MS))
+      send(encodeNoticeEvent(getVisibleNotice()))
       // プロキシ等による無通信タイムアウトでの切断を防ぐためのコメント行。
       pingTimer = setInterval(() => send(': ping\n\n'), PING_INTERVAL_MS)
     },
